@@ -170,11 +170,6 @@ void GcodeSuite::M92() {
     }
   #endif
 
-  #if HAS_PHASE_STEPPING()
-    // FIXME: Code above does not update config store, phstep takes data from config store
-    phase_stepping::initialize_axis_motor_params();
-  #endif
-
   // Invalidate all homing
   axes_home_level = AxesHomeLevel::no_axes_homed;
 }

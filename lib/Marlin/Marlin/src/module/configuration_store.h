@@ -25,7 +25,7 @@
 
 class MarlinSettings {
   public:
-    static void reset_motion(const bool no_limits=false);
+    static void reset_motion(const bool no_limits=false, const bool reset_steps_per_mm=true);
     static void reset();
     static bool save();    // Return 'true' if data was saved
 

@@ -102,6 +102,7 @@
 #include <option/has_phase_stepping.h>
 #if HAS_PHASE_STEPPING()
 #include "../feature/phase_stepping/phase_stepping.hpp"
+#include "../feature/phase_stepping/axes.hpp"
 #endif // HAS_PHASE_STEPPING()
 
 #include <option/has_emergency_stop.h>
@@ -139,6 +140,8 @@
 #include <raii/auto_restore.hpp>
 #include <utils/variant_utils.hpp>
 #include <module/prusa/corexy_transform.hpp>
+
+#include <algorithm>
 
 constexpr const int32_t MIN_MSTEPS_PER_SEGMENT = MIN_STEPS_PER_SEGMENT * PLANNER_STEPS_MULTIPLIER;
 
@@ -192,6 +195,10 @@ void Planner::apply_settings(const user_planner_settings_t &settings, const bool
   };
   const auto &limits = stealth_mode_ ? stealth_limits : standard_limits;
 
+  const bool steps_per_mm_changed =
+    !std::equal(std::begin(settings.axis_steps_per_mm), std::end(settings.axis_steps_per_mm), std::begin(user_settings_.axis_steps_per_mm))
+    || !std::equal(std::begin(settings.axis_msteps_per_mm), std::end(settings.axis_msteps_per_mm), std::begin(user_settings_.axis_msteps_per_mm));
+
   user_settings_ = settings;
   working_settings_ = settings;
 
@@ -220,7 +227,12 @@ void Planner::apply_settings(const user_planner_settings_t &settings, const bool
     #endif
   }
 
-  refresh_acceleration_rates();
+  if (steps_per_mm_changed) {
+    // Also refreshes the acceleration rates
+    refresh_positioning();
+  } else {
+    refresh_acceleration_rates();
+  }
 }
 
 void Planner::set_stealth_mode(bool set) {
@@ -2485,6 +2497,10 @@ void Planner::refresh_positioning() {
   }
   set_position_mm(current_position);
   refresh_acceleration_rates();
+
+  #if HAS_PHASE_STEPPING()
+    phase_stepping::refresh_axis_motor_params();
+  #endif
 }
 
 #if ENABLED(DISTINCT_E_FACTORS)
@@ -2632,5 +2648,7 @@ void Motion_Parameters::load() const {
 }
 
 void Motion_Parameters::reset(const bool no_limits) {
-  MarlinSettings::reset_motion(no_limits);
+  // Steps per mm describe the machine rather than the motion profile, and save()/load() do not
+  // restore them, so a temporary reset must keep any M92 override in place.
+  MarlinSettings::reset_motion(no_limits, /*reset_steps_per_mm=*/false);
 }

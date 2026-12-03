@@ -10,6 +10,12 @@ namespace phase_stepping {
 void initialize_axis_motor_params();
 
 /**
+ * Rebuild the axis motor parameters if the planner steps per unit changed.
+ * Must be called with the planner idle; temporarily disables phase stepping if the parameters change.
+ **/
+void refresh_axis_motor_params();
+
+/**
  * Return a motor step count for given axis
  **/
 int get_motor_steps(AxisEnum motor);

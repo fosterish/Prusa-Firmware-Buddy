@@ -1,5 +1,7 @@
 #include "axes.hpp"
+#include "phase_stepping.hpp"
 #include <array>
+#include <cmath>
 #include <module/planner.h>
 #include <config_store/store_instance.hpp>
 
@@ -23,21 +25,50 @@ struct AxisMotorParams {
             .phase_per_ustep = 256 / microsteps
         };
     };
+
+    constexpr bool operator==(const AxisMotorParams &) const = default;
 };
 
-static std::array<AxisMotorParams, phase_stepping::opts::SUPPORTED_AXIS_COUNT> axis_motor_params;
+using AxisMotorParamsArray = std::array<AxisMotorParams, phase_stepping::opts::SUPPORTED_AXIS_COUNT>;
+
+static AxisMotorParamsArray axis_motor_params;
+
+// Built from the planner settings (not the config store), so that M92 overrides reach the motors
+static AxisMotorParamsArray compute_axis_motor_params() {
+    const auto &steps_per_mm = planner.settings.axis_steps_per_mm;
+    const int xy_steps_per_rev = get_has_400step_xy_motors() ? 400 : 200;
+
+    AxisMotorParamsArray params;
+    params[0] = AxisMotorParams::make_for_motor(xy_steps_per_rev, std::abs(steps_per_mm[X_AXIS]), get_microsteps_x());
+    params[1] = AxisMotorParams::make_for_motor(xy_steps_per_rev, std::abs(steps_per_mm[Y_AXIS]), get_microsteps_y());
+    if constexpr (phase_stepping::opts::SUPPORTED_AXIS_COUNT > 2) {
+        params[2] = AxisMotorParams::make_for_motor(200, std::abs(steps_per_mm[Z_AXIS]), get_microsteps_z());
+    }
+    if constexpr (phase_stepping::opts::SUPPORTED_AXIS_COUNT > 3) {
+        params[3] = AxisMotorParams::make_for_motor(200, std::abs(steps_per_mm[E_AXIS]), get_microsteps_e());
+    }
+    return params;
+}
 
 void phase_stepping::initialize_axis_motor_params() {
-    int xy_steps_per_rev = get_has_400step_xy_motors() ? 400 : 200;
+    axis_motor_params = compute_axis_motor_params();
+}
 
-    axis_motor_params[0] = AxisMotorParams::make_for_motor(xy_steps_per_rev, get_steps_per_unit_x(), get_microsteps_x());
-    axis_motor_params[1] = AxisMotorParams::make_for_motor(xy_steps_per_rev, get_steps_per_unit_y(), get_microsteps_y());
-    if (opts::SUPPORTED_AXIS_COUNT > 2) {
-        axis_motor_params[2] = AxisMotorParams::make_for_motor(200, get_steps_per_unit_z(), get_microsteps_z());
+void phase_stepping::refresh_axis_motor_params() {
+    const AxisMotorParamsArray new_params = compute_axis_motor_params();
+    if (new_params == axis_motor_params) {
+        return;
     }
-    if (opts::SUPPORTED_AXIS_COUNT > 3) {
-        axis_motor_params[3] = AxisMotorParams::make_for_motor(200, get_steps_per_unit_e(), get_microsteps_e());
+
+    if (!is_initialized()) {
+        axis_motor_params = new_params;
+        return;
     }
+
+    // While enabled, the phase stepping ISR derives the motor phase from the position through these
+    // parameters, so changing them under it would make the motors jump. Re-enabling realigns the phase.
+    EnsureDisabled phstep_guard;
+    axis_motor_params = new_params;
 }
 
 int phase_stepping::get_motor_steps(AxisEnum axis) {

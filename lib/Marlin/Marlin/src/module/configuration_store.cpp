@@ -175,14 +175,16 @@ bool MarlinSettings::save() {
  * @brief Resets motion parameters only to defaults (speed, accel., etc.)
  * @param no_limits When true, do not apply any mode limit
  */
-void MarlinSettings::reset_motion(const bool no_limits) {
+void MarlinSettings::reset_motion(const bool no_limits, const bool reset_steps_per_mm) {
   #if HAS_PLANNER()
     auto s = planner.user_settings;
 
     LOOP_XYZE_N(i) {
       s.max_acceleration_mm_per_s2[i] = pgm_read_dword(&_DMA[ALIM(i, _DMA)]);
-      s.axis_steps_per_mm[i]          = get_steps_per_unit(i);
-      s.axis_msteps_per_mm[i]         = get_steps_per_unit(i) * PLANNER_STEPS_MULTIPLIER;
+      if (reset_steps_per_mm) {
+        s.axis_steps_per_mm[i]        = get_steps_per_unit(i);
+        s.axis_msteps_per_mm[i]       = get_steps_per_unit(i) * PLANNER_STEPS_MULTIPLIER;
+      }
       s.max_feedrate_mm_s[i]          = pgm_read_float(&_DMF[ALIM(i, _DMF)]);
     }
 
