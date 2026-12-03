@@ -13,6 +13,11 @@
 MachinePosXYZ to_machine_pos(const xyz_pos_t &pos) {
     MachinePosXYZ result = pos.to_tag<MachinePosTag>();
 
+#if ENABLED(SKEW_CORRECTION)
+    // Skew first, so that the mesh is sampled at the physical XY
+    Planner::skew(result);
+#endif
+
 #if HAS_MESH
     if (planner.leveling_active) {
         const float mbl_correction = ubl.get_z_correction(result.xy());
@@ -71,6 +76,10 @@ xyz_pos_t to_native_pos(const MachinePosXYZ &pos) {
             result.z -= mbl_correction;
         }
     }
+#endif
+
+#if ENABLED(SKEW_CORRECTION)
+    Planner::unskew(result);
 #endif
 
     return result;

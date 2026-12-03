@@ -300,6 +300,10 @@ MachinePosXYZE Planner::position_float; // Needed for accurate maths. Steps cann
 
 float Planner::max_printed_z = 0;
 
+#if ENABLED(SKEW_CORRECTION)
+  skew_factor_t Planner::skew_factor; // Initialized by settings.load()
+#endif
+
 void Planner::update_max_printed_z(const MachinePosXYZE &xyze) {
   const float native_z = to_native_pos(xyze.xyz()).z;
   max_printed_z = std::max(max_printed_z, native_z);
