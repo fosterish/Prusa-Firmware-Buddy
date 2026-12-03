@@ -373,6 +373,10 @@ void resume_loop() {
         // planner settings
         planner.apply_settings(state_buf.planner.settings);
         planner.refresh_acceleration_rates();
+#if ENABLED(SKEW_CORRECTION_GCODE)
+        // Before any position is set, so the rest of the print lines up with the part already printed
+        planner.skew_factor.xy = state_buf.planner.skew_factor_xy;
+#endif
 #if !HAS_CLASSIC_JERK
         planner.junction_deviation_mm = state_buf.planner.junction_deviation_mm;
 #endif
@@ -1099,6 +1103,10 @@ void ac_fault_isr() {
 #endif
 
         state_buf.planner.settings = planner.user_settings;
+
+#if ENABLED(SKEW_CORRECTION_GCODE)
+        state_buf.planner.skew_factor_xy = planner.skew_factor.xy;
+#endif
 
 #if !HAS_CLASSIC_JERK
         state_buf.planner.junction_deviation_mm = planner.junction_deviation_mm;

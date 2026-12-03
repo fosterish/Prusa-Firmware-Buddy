@@ -66,6 +66,9 @@ struct state_planner_t {
 
     float z_position;
     float max_printed_z;
+#if ENABLED(SKEW_CORRECTION_GCODE)
+    float skew_factor_xy;
+#endif
 #if DISABLED(CLASSIC_JERK)
     float junction_deviation_mm;
 #endif
